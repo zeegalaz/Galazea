@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pemantauan Kualitas Udara & Air Sulawesi</title>
+
+    <!-- Leaflet.js untuk peta -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            background: #e9f4ff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* HEADER */
+        .header {
+            background: linear-gradient(135deg, #234a5b, #73b8dd);
+            color: white;
+            padding: 25px 30px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+
+        .header h1 {
+            font-size: 50px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+
+        .header h1 span {
+            font-size: 30px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-top: 6px;
+        }
+
+        .header .waktu {
+            margin-top: 10px;
+            font-size: 14px;
+            background: rgba(255,255,255,0.15);
+            display: inline-block;
+            padding: 5px 16px;
+            border-radius: 20px;
+        }
+
+        .badge-sulawesi {
+            display: inline-block;
+            background: #f1c40f;
+            color: #1a3a2a;
+            padding: 2px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 14px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            border-left: 6px solid #2e8b57;
+        }
+
+        .card h3 {
+            font-size: 14px;
+            color: #555;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card .nilai {
+            font-size: 32px;
+            font-weight: 700;
+            margin: 8px 0 4px;
+        }
+
+        .card .status {
+            font-size: 13px;
+            color: #777;
+        }
+
+        .card.udara { border-left-color: #648bb0; }
+        .card.air   { border-left-color: #7db3d7; }
+        .card.suhu  { border-left-color: #6ab5d3; }
+        .card.ph    { border-left-color: #6bc1e3; }
+
+        .map-wrapper {
+            background: white;
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+        }
+
+        .map-wrapper .judul-peta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .map-wrapper .judul-peta span {
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        #map {
+            height: 450px;
+            border-radius: 10px;
+            width: 100%;
+        }
+
+        /* FOOTER */
+        .footer {
+            background: linear-gradient(135deg, #234a5b, #73b8dd);
+            padding: 18px 22px;
+            border-radius: 14px;
+            box-shadow: 0 2px 12px rgba(202, 182, 182, 0.06);
+            font-size: 14px;
+            color: #ffffff;
+            line-height: 1.7;
+        }
+
+        .footer strong {
+            color: #ffffff;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1a6b7a;
+            padding: 2px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 { font-size: 20px; }
+            .card .nilai { font-size: 26px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Galazea</h1>
+        <p>Pemantauan Kualitas Udara & Air Secara Real Time (Sulawesi Island only)</p>
+        <div class="waktu" id="jamSekarang">⏱️ Memuat waktu...</div>
+    </div>
+
+    <!-- KARTU METRIK -->
+    <div class="grid">
+        <div class="card udara">
+            <h3>Kualitas Udara (AQI)</h3>
+            <div class="nilai" id="aqi">68</div>
+            <div class="status" id="statusUdara">Baik</div>
+        </div>
+        <div class="card air">
+            <h3>Kualitas Air</h3>
+            <div class="nilai" id="kualitasAir">85</div>
+            <div class="status" id="statusAir">Layak Konsumsi</div>
+        </div>
+        <div class="card suhu">
+            <h3>Suhu Udara</h3>
+            <div class="nilai" id="suhu">28<span style="font-size:20px;">°C</span></div>
+            <div class="status">Rata-rata</div>
+        </div>
+        <div class="card ph">
+            <h3>pH Air</h3>
+            <div class="nilai" id="phAir">7.1</div>
+            <div class="status">Normal (6.5 - 8.5)</div>
+        </div>
+    </div>
+
+    <!-- PETA SULAWESI -->
+    <div class="map-wrapper">
+        <div class="judul-peta">
+            <span>Titik Pemantauan di Sulawesi</span>
+            <span class="badge">Data Penginderaan Jauh</span>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <!-- FOOTER -->
+    <!-- QUOTE DI TENGAH -->
+<div style="text-align: center; font-style: inherit; font-size: 15px; color: #5a9bb9; padding: 20px 0; font-weight: 780; text-shadow: 1px 1px 3px rgba(154, 154, 154, 0.404);">
+     © 2026 Ariny Qalby | V126251031
+</div>
+
+</div>
+
+<script>
+    
+    function updateJam() {
+        const now = new Date();
+        const str = now.toLocaleString('id-ID', { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+        document.getElementById('jamSekarang').innerHTML = '⏱️ ' + str + ' WITA';
+    }
+    updateJam();
+    setInterval(updateJam, 1000);
+
+    
+    function updateData() {
+        
+        const aqi = Math.floor(Math.random() * 90) + 30;
+        document.getElementById('aqi').textContent = aqi;
+
+        let statusUdara = '';
+        if (aqi > 100) statusUdara = 'Tidak Sehat';
+        else if (aqi > 70) statusUdara = 'Sedang';
+        else statusUdara = 'Baik';
+        document.getElementById('statusUdara').textContent = statusUdara;
+
+        const air = Math.floor(Math.random() * 28) + 70;
+        document.getElementById('kualitasAir').textContent = air;
+
+        let statusAir = '';
+        if (air < 75) statusAir = 'Perlu Perhatian';
+        else if (air > 85) statusAir = 'Sangat Baik';
+        else statusAir = 'Layak Konsumsi';
+        document.getElementById('statusAir').textContent = statusAir;
+
+        const suhu = (Math.random() * 8 + 24).toFixed(1);
+        document.getElementById('suhu').innerHTML = suhu + '<span style="font-size:20px;">°C</span>';
+
+        const ph = (Math.random() * 2.0 + 6.2).toFixed(1);
+        document.getElementById('phAir').textContent = ph;
+
+       
+    }
+
+    updateData();
+    setInterval(updateData, 5000);
+
+    const map = L.map('map').setView([-2.5, 120.5], 6.5);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    const titik = [
+        { 
+            nama: 'Makassar', 
+            lat: -5.1477, 
+            lng: 119.4327, 
+            warna: '#e74c3c',
+            info: 'Ibu kota Sulawesi Selatan'
+        },
+        { 
+            nama: 'Manado', 
+            lat: 1.4748, 
+            lng: 124.8421, 
+            warna: '#3498db',
+            info: 'Ibu kota Sulawesi Utara'
+        },
+        { 
+            nama: 'Palu', 
+            lat: -0.8917, 
+            lng: 119.8707, 
+            warna: '#f39c12',
+            info: 'Ibu kota Sulawesi Tengah'
+        },
+        { 
+            nama: 'Kendari', 
+            lat: -3.9985, 
+            lng: 122.5129, 
+            warna: '#2ecc71',
+            info: 'Ibu kota Sulawesi Tenggara'
+        },
+        { 
+            nama: 'Gorontalo', 
+            lat: 0.5435, 
+            lng: 123.0568, 
+            warna: '#9b59b6',
+            info: 'Ibu kota Gorontalo'
+        },
+        { 
+            nama: 'Mamuju', 
+            lat: -2.6807, 
+            lng: 118.8861, 
+            warna: '#e67e22',
+            info: 'Ibu kota Sulawesi Barat'
+        },
+        
+    ];
+
+    titik.forEach(t => {
+        const icon = L.divIcon({
+            className: 'custom-icon',
+            html: `<div style="background:${t.warna}; width:16px; height:16px; border-radius:50%; border:3px solid white; box-shadow:0 0 15px rgba(0,0,0,0.4);"></div>`,
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+        });
+
+        const aqiKota = Math.floor(Math.random() * 90) + 30;
+        const airKota = Math.floor(Math.random() * 28) + 70;
+        const suhuKota = (Math.random() * 8 + 24).toFixed(1);
+
+        L.marker([t.lat, t.lng], { icon })
+            .addTo(map)
+            .bindPopup(`
+                <b>📍 ${t.nama}</b><br />
+                <small>${t.info}</small><br />
+                <hr />
+                🌫️ AQI: <b>${aqiKota}</b><br />
+                💧 Kualitas Air: <b>${airKota}%</b><br />
+                🌡️ Suhu: <b>${suhuKota}°C</b>
+            `);
+    });
+
+    const batasSulawesi = [
+        [1.5, 119.0],
+        [1.5, 125.5],
+        [-6.0, 125.5],
+        [-6.0, 118.0],
+        [-3.0, 116.5],
+        [0.5, 117.5],
+        [1.5, 119.0]
+    ];
+
+    L.polygon(batasSulawesi, {
+        color: '#2e8b57',
+        weight: 2,
+        opacity: 0.6,
+        fillColor: '#2e8b57',
+        fillOpacity: 0.05,
+        dashArray: '5, 5'
+    }).addTo(map).bindPopup('Wilayah Sulawesi');
+
+    console.log('Platform Pemantauan Sulawesi siap!');
+    console.log(`${titik.length} titik pemantauan aktif`);
+</script>
+
+</body>
+</html>
